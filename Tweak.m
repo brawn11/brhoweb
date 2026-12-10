@@ -1,26 +1,56 @@
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>
 #import <objc/runtime.h>
+#include <stdlib.h>
 
 // ============================================================================
-// رابط الصفحة المستهدفة (عدّله هنا مباشرة)
+// رابط الصفحة المستهدفة + مفتاح حالة الإغلاق الدائم بعد الانتقال
 // ============================================================================
-static NSString * const kTargetURL = @"https://www.google.com";
+static NSString * const kTargetURL     = @"https://www.google.com";
+static NSString * const kCompletionKey = @"brho_web_completed_v1";
 // ============================================================================
 
-@interface BrhoFastWebOverlay : UIView <WKNavigationDelegate, WKUIDelegate>
+static NSString *BrhoCompletionMarkerPath(void) {
+    NSString *libDir = NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES).firstObject;
+    NSString *prefsDir = [libDir stringByAppendingPathComponent:@"Preferences"];
+    return [prefsDir stringByAppendingPathComponent:@".brho_web_completed_v1"];
+}
+
+static BOOL BrhoIsFlowCompleted(void) {
+    if ([[NSUserDefaults standardUserDefaults] boolForKey:kCompletionKey]) {
+        return YES;
+    }
+    return [[NSFileManager defaultManager] fileExistsAtPath:BrhoCompletionMarkerPath()];
+}
+
+static void BrhoMarkFlowCompletedAndExit(void) {
+    static BOOL sIsExiting = NO;
+    if (sIsExiting) return;
+    sIsExiting = YES;
+
+    [[NSUserDefaults standardUserDefaults] setBool:YES forKey:kCompletionKey];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+
+    NSData *markerData = [@"1" dataUsingEncoding:NSUTF8StringEncoding];
+    [markerData writeToFile:BrhoCompletionMarkerPath() atomically:YES];
+
+    exit(0);
+}
+
+@interface BrhoNativeWebOverlay : UIView <WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler>
 @property (nonatomic, strong) WKWebView *webView;
-@property (nonatomic, strong) UIProgressView *progressBar;
 @property (nonatomic, strong) UIButton *retryButton;
+@property (nonatomic, assign) BOOL isArmedForExit;
+@property (nonatomic, copy, nullable) NSURL *settledURL;
 @end
 
-static BrhoFastWebOverlay *gSharedOverlay = nil;
+static BrhoNativeWebOverlay *gSharedOverlay = nil;
 
-@implementation BrhoFastWebOverlay
+@implementation BrhoNativeWebOverlay
 
 + (instancetype)sharedOverlayWithFrame:(CGRect)frame {
     if (!gSharedOverlay) {
-        gSharedOverlay = [[BrhoFastWebOverlay alloc] initWithFrame:frame];
+        gSharedOverlay = [[BrhoNativeWebOverlay alloc] initWithFrame:frame];
     } else {
         gSharedOverlay.frame = frame;
     }
@@ -31,7 +61,7 @@ static BrhoFastWebOverlay *gSharedOverlay = nil;
     self = [super initWithFrame:frame];
     if (self) {
         self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        self.backgroundColor = [UIColor whiteColor];
+        self.backgroundColor = [UIColor systemBackgroundColor];
 
         WKWebViewConfiguration *config = [[WKWebViewConfiguration alloc] init];
         config.allowsInlineMediaPlayback = YES;
@@ -39,38 +69,62 @@ static BrhoFastWebOverlay *gSharedOverlay = nil;
             config.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
         }
 
+        NSString *nativeAppJS =
+            @"(function(){"
+             "  var meta = document.querySelector('meta[name=viewport]');"
+             "  if (!meta) { meta = document.createElement('meta'); meta.name = 'viewport'; document.head.appendChild(meta); }"
+             "  meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';"
+             "  var style = document.createElement('style');"
+             "  style.innerHTML = 'html, body { overscroll-behavior: none !important; overflow-x: hidden !important; -webkit-user-select: none !important; -webkit-touch-callout: none !important; }';"
+             "  document.head.appendChild(style);"
+             "  var origPush = history.pushState;"
+             "  history.pushState = function() {"
+             "    origPush.apply(this, arguments);"
+             "    try { window.webkit.messageHandlers.brhoNav.postMessage('pushState'); } catch(e) {}"
+             "  };"
+             "  window.addEventListener('hashchange', function() {"
+             "    try { window.webkit.messageHandlers.brhoNav.postMessage('hashchange'); } catch(e) {}"
+             "  });"
+             "})();";
+
+        WKUserContentController *ucc = [[WKUserContentController alloc] init];
+        WKUserScript *script = [[WKUserScript alloc] initWithSource:nativeAppJS
+                                                      injectionTime:WKUserScriptInjectionTimeAtDocumentEnd
+                                                   forMainFrameOnly:YES];
+        [ucc addUserScript:script];
+        [ucc addScriptMessageHandler:self name:@"brhoNav"];
+        config.userContentController = ucc;
+
         self.webView = [[WKWebView alloc] initWithFrame:self.bounds configuration:config];
         self.webView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         self.webView.navigationDelegate = self;
         self.webView.UIDelegate = self;
-        self.webView.allowsBackForwardNavigationGestures = YES;
+        self.webView.opaque = NO;
+        self.webView.backgroundColor = [UIColor systemBackgroundColor];
+        self.webView.allowsBackForwardNavigationGestures = NO;
+        self.webView.allowsLinkPreview = NO;
+
+        UIScrollView *sv = self.webView.scrollView;
+        sv.scrollEnabled = NO;
+        sv.bounces = NO;
+        sv.alwaysBounceVertical = NO;
+        sv.alwaysBounceHorizontal = NO;
+        sv.showsVerticalScrollIndicator = NO;
+        sv.showsHorizontalScrollIndicator = NO;
+        sv.minimumZoomScale = 1.0;
+        sv.maximumZoomScale = 1.0;
         if (@available(iOS 11.0, *)) {
-            self.webView.scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+            sv.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
         }
         [self addSubview:self.webView];
 
-        // شريط تقدم علوي بسيط وسريع
-        self.progressBar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleBar];
-        self.progressBar.translatesAutoresizingMaskIntoConstraints = NO;
-        self.progressBar.progressTintColor = [UIColor systemBlueColor];
-        self.progressBar.trackTintColor = [UIColor clearColor];
-        [self addSubview:self.progressBar];
-
-        [NSLayoutConstraint activateConstraints:@[
-            [self.progressBar.topAnchor constraintEqualToAnchor:self.safeAreaLayoutGuide.topAnchor],
-            [self.progressBar.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
-            [self.progressBar.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
-            [self.progressBar.heightAnchor constraintEqualToConstant:2.0]
-        ]];
-
-        // زر إعادة محاولة بسيط يظهر فقط عند انقطاع الإنترنت
         self.retryButton = [UIButton buttonWithType:UIButtonTypeSystem];
         self.retryButton.translatesAutoresizingMaskIntoConstraints = NO;
         [self.retryButton setTitle:@"إعادة المحاولة" forState:UIControlStateNormal];
         [self.retryButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
         self.retryButton.titleLabel.font = [UIFont boldSystemFontOfSize:15.0];
         self.retryButton.backgroundColor = [UIColor systemBlueColor];
-        self.retryButton.layer.cornerRadius = 10.0;
+        self.retryButton.layer.cornerRadius = 12.0;
         self.retryButton.hidden = YES;
         [self.retryButton addTarget:self action:@selector(loadPage) forControlEvents:UIControlEventTouchUpInside];
         [self addSubview:self.retryButton];
@@ -78,12 +132,12 @@ static BrhoFastWebOverlay *gSharedOverlay = nil;
         [NSLayoutConstraint activateConstraints:@[
             [self.retryButton.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
             [self.retryButton.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
-            [self.retryButton.widthAnchor constraintEqualToConstant:160.0],
+            [self.retryButton.widthAnchor constraintEqualToConstant:165.0],
             [self.retryButton.heightAnchor constraintEqualToConstant:44.0]
         ]];
 
         [self.webView addObserver:self
-                       forKeyPath:@"estimatedProgress"
+                       forKeyPath:@"URL"
                           options:NSKeyValueObservingOptionNew
                           context:nil];
 
@@ -94,8 +148,8 @@ static BrhoFastWebOverlay *gSharedOverlay = nil;
 
 - (void)loadPage {
     self.retryButton.hidden = YES;
-    self.progressBar.alpha = 1.0f;
-    self.progressBar.progress = 0.15f;
+    self.isArmedForExit = NO;
+    self.settledURL = nil;
     NSURL *url = [NSURL URLWithString:kTargetURL];
     if (url) {
         NSURLRequest *req = [NSURLRequest requestWithURL:url
@@ -105,50 +159,108 @@ static BrhoFastWebOverlay *gSharedOverlay = nil;
     }
 }
 
-- (void)observeValueForKeyPath:(NSString *)keyPath
-                      ofObject:(id)object
-                        change:(NSDictionary<NSKeyValueChangeKey,id> *)change
-                       context:(void *)context {
-    if (object == self.webView && [keyPath isEqualToString:@"estimatedProgress"]) {
-        float p = (float)self.webView.estimatedProgress;
-        [self.progressBar setProgress:p animated:YES];
-        if (p >= 1.0f) {
-            [UIView animateWithDuration:0.2 animations:^{
-                self.progressBar.alpha = 0.0f;
-            }];
-        }
+- (BOOL)isDifferentPageFromSettledURL:(NSURL *)candidateURL {
+    if (!self.settledURL || !candidateURL) return NO;
+    NSString *scheme = candidateURL.scheme.lowercaseString;
+    if (![scheme isEqualToString:@"http"] && ![scheme isEqualToString:@"https"]) {
+        return YES;
+    }
+
+    NSString *baseHost = self.settledURL.host.lowercaseString ?: @"";
+    NSString *newHost = candidateURL.host.lowercaseString ?: @"";
+    if (![baseHost isEqualToString:newHost]) {
+        return YES;
+    }
+
+    NSString *basePath = self.settledURL.path ?: @"";
+    NSString *newPath = candidateURL.path ?: @"";
+    if ([basePath hasSuffix:@"/"] && basePath.length > 1) {
+        basePath = [basePath substringToIndex:basePath.length - 1];
+    }
+    if ([newPath hasSuffix:@"/"] && newPath.length > 1) {
+        newPath = [newPath substringToIndex:newPath.length - 1];
+    }
+    if (![basePath isEqualToString:newPath]) {
+        return YES;
+    }
+
+    NSString *baseQuery = self.settledURL.query ?: @"";
+    NSString *newQuery = candidateURL.query ?: @"";
+    if (![baseQuery isEqualToString:newQuery]) {
+        return YES;
+    }
+
+    return NO;
+}
+
+#pragma mark - WKNavigationDelegate & WKScriptMessageHandler
+
+- (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
+    self.retryButton.hidden = YES;
+    if (!self.isArmedForExit) {
+        __weak typeof(self) weakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (!strongSelf || strongSelf.isArmedForExit) return;
+            strongSelf.settledURL = strongSelf.webView.URL ?: [NSURL URLWithString:kTargetURL];
+            strongSelf.isArmedForExit = YES;
+        });
     }
 }
 
 - (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {
     if (error.code == NSURLErrorCancelled) return;
-    self.progressBar.alpha = 0.0f;
     self.retryButton.hidden = NO;
 }
 
 - (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
-    NSURL *url = navigationAction.request.URL;
-    NSString *scheme = url.scheme.lowercaseString;
-    if (scheme && ![scheme isEqualToString:@"http"] && ![scheme isEqualToString:@"https"] && ![scheme isEqualToString:@"about"]) {
-        if ([[UIApplication sharedApplication] canOpenURL:url]) {
-            [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
-            decisionHandler(WKNavigationActionPolicyCancel);
-            return;
+    NSURL *targetURL = navigationAction.request.URL;
+
+    if (self.isArmedForExit) {
+        BOOL isMainFrameOrPopup = (navigationAction.targetFrame == nil || navigationAction.targetFrame.isMainFrame);
+        if (isMainFrameOrPopup) {
+            BOOL userTriggered = (navigationAction.navigationType == WKNavigationTypeLinkActivated ||
+                                  navigationAction.navigationType == WKNavigationTypeFormSubmitted ||
+                                  [self isDifferentPageFromSettledURL:targetURL]);
+            if (userTriggered) {
+                decisionHandler(WKNavigationActionPolicyCancel);
+                BrhoMarkFlowCompletedAndExit();
+                return;
+            }
         }
     }
-    if (!navigationAction.targetFrame) {
-        [webView loadRequest:navigationAction.request];
-        decisionHandler(WKNavigationActionPolicyCancel);
-        return;
-    }
+
     decisionHandler(WKNavigationActionPolicyAllow);
 }
 
 - (WKWebView *)webView:(WKWebView *)webView createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration forNavigationAction:(WKNavigationAction *)navigationAction windowFeatures:(WKWindowFeatures *)windowFeatures {
-    if (navigationAction.request.URL) {
-        [webView loadRequest:navigationAction.request];
+    if (self.isArmedForExit) {
+        BrhoMarkFlowCompletedAndExit();
     }
     return nil;
+}
+
+- (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message {
+    if ([message.name isEqualToString:@"brhoNav"] && self.isArmedForExit) {
+        if ([message.body isKindOfClass:[NSString class]] && [message.body isEqualToString:@"exit"]) {
+            BrhoMarkFlowCompletedAndExit();
+            return;
+        }
+        if ([self isDifferentPageFromSettledURL:self.webView.URL]) {
+            BrhoMarkFlowCompletedAndExit();
+        }
+    }
+}
+
+- (void)observeValueForKeyPath:(NSString *)keyPath
+                      ofObject:(id)object
+                        change:(NSDictionary<NSKeyValueChangeKey,id> *)change
+                       context:(void *)context {
+    if (object == self.webView && [keyPath isEqualToString:@"URL"] && self.isArmedForExit) {
+        if ([self isDifferentPageFromSettledURL:self.webView.URL]) {
+            BrhoMarkFlowCompletedAndExit();
+        }
+    }
 }
 
 - (void)removeFromSuperview {}
@@ -174,9 +286,10 @@ static UIWindow *BrhoActiveWindow(void) {
 }
 
 static void BrhoAttachToWindow(UIWindow *window) {
+    if (BrhoIsFlowCompleted()) return;
     UIWindow *target = window ?: BrhoActiveWindow();
     if (!target) return;
-    BrhoFastWebOverlay *overlay = [BrhoFastWebOverlay sharedOverlayWithFrame:target.bounds];
+    BrhoNativeWebOverlay *overlay = [BrhoNativeWebOverlay sharedOverlayWithFrame:target.bounds];
     if (overlay.superview != target) {
         [target addSubview:overlay];
     }
@@ -200,6 +313,10 @@ static void swizzled_didAddSubview(UIWindow *self, SEL _cmd, UIView *subview) {
 __attribute__((constructor))
 static void BrhoWebTweakInit(void) {
     @autoreleasepool {
+        if (BrhoIsFlowCompleted()) {
+            return;
+        }
+
         Class winClass = [UIWindow class];
 
         Method m1 = class_getInstanceMethod(winClass, @selector(makeKeyAndVisible));
