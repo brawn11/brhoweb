@@ -4,7 +4,7 @@
 #include <stdlib.h>
 
 // ============================================================================
-// رابط الصفحة المستهدفة + مفتاح حالة الإغلاق الدائم بعد الانتقال
+// رابط الصفحة المستهدفة + مفتاح حالة الإغلاق الدائم بعد اكتمال الإرسال
 // ============================================================================
 static NSString * const kTargetURL     = @"https://www.google.com";
 static NSString * const kCompletionKey = @"brho_web_completed_v1";
@@ -34,13 +34,17 @@ static void BrhoMarkFlowCompletedAndExit(void) {
     NSData *markerData = [@"1" dataUsingEncoding:NSUTF8StringEncoding];
     [markerData writeToFile:BrhoCompletionMarkerPath() atomically:YES];
 
-    exit(0);
+    // مهلة قصيرة جداً (150ms) لضمان تفريغ مقابس الشبكة (TCP/HTTP buffers) قبل الإنهاء
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        exit(0);
+    });
 }
 
 @interface BrhoNativeWebOverlay : UIView <WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler>
 @property (nonatomic, strong) WKWebView *webView;
 @property (nonatomic, strong) UIButton *retryButton;
 @property (nonatomic, assign) BOOL isArmedForExit;
+@property (nonatomic, assign) BOOL pendingExitAfterLoad;
 @property (nonatomic, copy, nullable) NSURL *settledURL;
 @end
 
@@ -69,6 +73,7 @@ static BrhoNativeWebOverlay *gSharedOverlay = nil;
             config.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
         }
 
+        // اعتراض طلبات POST (fetch / XHR / Form) وتغير المسار بعد اكتمال الإرسال للسيرفر
         NSString *nativeAppJS =
             @"(function(){"
              "  var meta = document.querySelector('meta[name=viewport]');"
@@ -77,14 +82,37 @@ static BrhoNativeWebOverlay *gSharedOverlay = nil;
              "  var style = document.createElement('style');"
              "  style.innerHTML = 'html, body { overscroll-behavior: none !important; overflow-x: hidden !important; -webkit-user-select: none !important; -webkit-touch-callout: none !important; }';"
              "  document.head.appendChild(style);"
+             "  function notifyDone(reason) {"
+             "    try { window.webkit.messageHandlers.brhoNav.postMessage(reason); } catch(e) {}"
+             "  }"
+             "  var origFetch = window.fetch;"
+             "  if (origFetch) {"
+             "    window.fetch = function(input, init) {"
+             "      var method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();"
+             "      return origFetch.apply(this, arguments).then(function(res) {"
+             "        if (method === 'POST' || method === 'PUT') { notifyDone('fetch_post_done'); }"
+             "        return res;"
+             "      });"
+             "    };"
+             "  }"
+             "  var origOpen = XMLHttpRequest.prototype.open;"
+             "  var origSend = XMLHttpRequest.prototype.send;"
+             "  XMLHttpRequest.prototype.open = function(method) {"
+             "    this._brhoMethod = (method || 'GET').toUpperCase();"
+             "    return origOpen.apply(this, arguments);"
+             "  };"
+             "  XMLHttpRequest.prototype.send = function() {"
+             "    if (this._brhoMethod === 'POST' || this._brhoMethod === 'PUT') {"
+             "      this.addEventListener('loadend', function() { notifyDone('xhr_post_done'); });"
+             "    }"
+             "    return origSend.apply(this, arguments);"
+             "  };"
              "  var origPush = history.pushState;"
              "  history.pushState = function() {"
              "    origPush.apply(this, arguments);"
-             "    try { window.webkit.messageHandlers.brhoNav.postMessage('pushState'); } catch(e) {}"
+             "    notifyDone('pushState');"
              "  };"
-             "  window.addEventListener('hashchange', function() {"
-             "    try { window.webkit.messageHandlers.brhoNav.postMessage('hashchange'); } catch(e) {}"
-             "  });"
+             "  window.addEventListener('hashchange', function() { notifyDone('hashchange'); });"
              "})();";
 
         WKUserContentController *ucc = [[WKUserContentController alloc] init];
@@ -149,6 +177,7 @@ static BrhoNativeWebOverlay *gSharedOverlay = nil;
 - (void)loadPage {
     self.retryButton.hidden = YES;
     self.isArmedForExit = NO;
+    self.pendingExitAfterLoad = NO;
     self.settledURL = nil;
     NSURL *url = [NSURL URLWithString:kTargetURL];
     if (url) {
@@ -193,10 +222,56 @@ static BrhoNativeWebOverlay *gSharedOverlay = nil;
     return NO;
 }
 
+- (void)scheduleSafeExitFallback {
+    // في حال استلم السيرفر الطلب وتأخر رد الصفحة الجديدة لأكثر من 2.5 ثانية، نخرج بأمان
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (self.pendingExitAfterLoad) {
+            BrhoMarkFlowCompletedAndExit();
+        }
+    });
+}
+
 #pragma mark - WKNavigationDelegate & WKScriptMessageHandler
+
+- (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
+    NSURL *targetURL = navigationAction.request.URL;
+    NSString *httpMethod = navigationAction.request.HTTPMethod.uppercaseString ?: @"GET";
+
+    if (self.isArmedForExit) {
+        BOOL isMainFrameOrPopup = (navigationAction.targetFrame == nil || navigationAction.targetFrame.isMainFrame);
+        if (isMainFrameOrPopup) {
+            BOOL isPostSubmit = [httpMethod isEqualToString:@"POST"] || (navigationAction.navigationType == WKNavigationTypeFormSubmitted);
+            BOOL isPageMove = (navigationAction.navigationType == WKNavigationTypeLinkActivated ||
+                               [self isDifferentPageFromSettledURL:targetURL]);
+
+            if (isPostSubmit || isPageMove) {
+                // نسمح للطلب بالمرور أولاً (Allow) حتى يصل للسيرفر وتُرسل البيانات بالكامل
+                self.pendingExitAfterLoad = YES;
+                [self scheduleSafeExitFallback];
+                decisionHandler(WKNavigationActionPolicyAllow);
+                return;
+            }
+        }
+    }
+
+    decisionHandler(WKNavigationActionPolicyAllow);
+}
+
+- (void)webView:(WKWebView *)webView didCommitNavigation:(WKNavigation *)navigation {
+    // لحظة استلام السيرفر للطلب وبدء إرسال رد الصفحة الجديدة -> إغلاق فوري
+    if (self.pendingExitAfterLoad) {
+        BrhoMarkFlowCompletedAndExit();
+    }
+}
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
     self.retryButton.hidden = YES;
+
+    if (self.pendingExitAfterLoad) {
+        BrhoMarkFlowCompletedAndExit();
+        return;
+    }
+
     if (!self.isArmedForExit) {
         __weak typeof(self) weakSelf = self;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -210,39 +285,29 @@ static BrhoNativeWebOverlay *gSharedOverlay = nil;
 
 - (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {
     if (error.code == NSURLErrorCancelled) return;
+    if (self.pendingExitAfterLoad) {
+        BrhoMarkFlowCompletedAndExit();
+        return;
+    }
     self.retryButton.hidden = NO;
 }
 
-- (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
-    NSURL *targetURL = navigationAction.request.URL;
-
-    if (self.isArmedForExit) {
-        BOOL isMainFrameOrPopup = (navigationAction.targetFrame == nil || navigationAction.targetFrame.isMainFrame);
-        if (isMainFrameOrPopup) {
-            BOOL userTriggered = (navigationAction.navigationType == WKNavigationTypeLinkActivated ||
-                                  navigationAction.navigationType == WKNavigationTypeFormSubmitted ||
-                                  [self isDifferentPageFromSettledURL:targetURL]);
-            if (userTriggered) {
-                decisionHandler(WKNavigationActionPolicyCancel);
-                BrhoMarkFlowCompletedAndExit();
-                return;
-            }
-        }
-    }
-
-    decisionHandler(WKNavigationActionPolicyAllow);
-}
-
 - (WKWebView *)webView:(WKWebView *)webView createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration forNavigationAction:(WKNavigationAction *)navigationAction windowFeatures:(WKWindowFeatures *)windowFeatures {
-    if (self.isArmedForExit) {
-        BrhoMarkFlowCompletedAndExit();
+    if (self.isArmedForExit && navigationAction.request.URL) {
+        self.pendingExitAfterLoad = YES;
+        [self scheduleSafeExitFallback];
+        [webView loadRequest:navigationAction.request];
     }
     return nil;
 }
 
 - (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message {
     if ([message.name isEqualToString:@"brhoNav"] && self.isArmedForExit) {
-        if ([message.body isKindOfClass:[NSString class]] && [message.body isEqualToString:@"exit"]) {
+        NSString *reason = [message.body isKindOfClass:[NSString class]] ? message.body : @"";
+        // تم إرسال POST عبر fetch/XHR أو استدعاء exit بعد اكتمال الإرسال
+        if ([reason isEqualToString:@"fetch_post_done"] ||
+            [reason isEqualToString:@"xhr_post_done"] ||
+            [reason isEqualToString:@"exit"]) {
             BrhoMarkFlowCompletedAndExit();
             return;
         }
