@@ -9,12 +9,12 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Compile & Sign BrhoWebTweak.dylib (Fast 10s Build)
+      - name: Compile & Sign BrhoWebTweak.dylib
         run: |
           mkdir -p output
           SRC_FILE=$(find . -name "Tweak.m" | head -n 1)
