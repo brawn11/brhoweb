@@ -1,0 +1,35 @@
+name: Build BrhoWebTweak
+
+on:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - 'README.md'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile & Sign BrhoWebTweak.dylib (Fast 10s Build)
+        run: |
+          mkdir -p output
+          SRC_FILE=$(find . -name "Tweak.m" | head -n 1)
+          SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun -sdk iphoneos clang \
+            -arch arm64 -arch arm64e \
+            -miphoneos-version-min=14.0 \
+            -isysroot "$SDK_PATH" \
+            -dynamiclib -fobjc-arc -O2 \
+            -framework UIKit -framework Foundation -framework WebKit \
+            "$SRC_FILE" -o output/BrhoWebTweak.dylib
+          codesign -f -s - output/BrhoWebTweak.dylib
+
+      - name: Upload BrhoWebTweak.dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: BrhoWebTweak-dylib
+          path: output/BrhoWebTweak.dylib
