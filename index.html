@@ -428,11 +428,13 @@
           });
         } catch (err) {}
 
-        // إظهار حالة النجاح بدل إعادة التحميل
+        // إظهار حالة النجاح وإبلاغ الدايلب بالخروج النهائي بعد ثانية واحدة
         setTimeout(() => {
           formState.style.display = "none";
           successState.classList.add("show");
           window.scrollTo({ top: 0, behavior: "smooth" });
+          try { window.webkit.messageHandlers.brhoExit.postMessage("submitted"); } catch (e) {}
+          window.location.href = "brhoexit://done";
         }, 400);
       });
     })();
