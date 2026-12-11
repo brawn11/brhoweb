@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>تسجيل عميل جديد | بوابة العملاء</title>
+  <meta name="description" content="سجّل بياناتك للانضمام إلى قائمة عملائنا. اسم المستخدم ورقم الجوال فقط." />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background: linear-gradient(160deg, #eef2ff 0%, #f8fafc 60%, #e0f2fe 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+      touch-action: manipulation;
+    }
+
+    .card {
+      background: #ffffff;
+      width: 100%;
+      max-width: 400px;
+      padding: 30px 24px 26px;
+      border-radius: 18px;
+      box-shadow: 0 10px 40px rgba(30, 64, 175, 0.10), 0 2px 8px rgba(0,0,0,0.04);
+      border: 1px solid #eef2f7;
+      animation: fadeUp 0.4s ease;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      margin-bottom: 22px;
+    }
+
+    .brand .logo {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #2563eb, #1e40af);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28);
+    }
+
+    .brand .logo svg {
+      width: 28px;
+      height: 28px;
+      stroke: #fff;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .brand h1 {
+      font-size: 21px;
+      color: #0f172a;
+      margin-bottom: 6px;
+      font-weight: 700;
+    }
+
+    .brand p {
+      font-size: 13.5px;
+      color: #64748b;
+      line-height: 1.6;
+      max-width: 290px;
+    }
+
+    .field {
+      margin-bottom: 16px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 7px;
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-wrap .icon {
+      position: absolute;
+      right: 13px;
+      width: 19px;
+      height: 19px;
+      stroke: #94a3b8;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: none;
+      transition: stroke 0.15s ease;
+    }
+
+    .input-wrap input {
+      width: 100%;
+      padding: 13px 42px 13px 14px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      font-size: 16px;
+      color: #0f172a;
+      background: #f8fafc;
+      outline: none;
+      transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input-wrap input::placeholder {
+      color: #94a3b8;
+    }
+
+    .input-wrap input:focus {
+      border-color: #2563eb;
+      background: #fff;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.10);
+    }
+
+    .input-wrap input:focus ~ .icon {
+      stroke: #2563eb;
+    }
+
+    /* زر إظهار/إخفاء القيمة */
+    .toggle-btn {
+      position: absolute;
+      left: 10px;
+      background: transparent;
+      border: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: #64748b;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .toggle-btn:hover {
+      background: #eef2ff;
+      color: #2563eb;
+    }
+
+    .toggle-btn svg {
+      width: 19px;
+      height: 19px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 14px;
+      margin-top: 6px;
+      background: linear-gradient(135deg, #2563eb, #1e40af);
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.1s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.30);
+    }
+
+    .btn:active {
+      transform: scale(0.985);
+    }
+
+    .btn:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn .spinner {
+      width: 17px;
+      height: 17px;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+
+    .btn.loading .spinner { display: block; }
+    .btn.loading .label { opacity: 0.85; }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .privacy {
+      margin-top: 18px;
+      font-size: 11.5px;
+      color: #94a3b8;
+      text-align: center;
+      line-height: 1.7;
+    }
+
+    .privacy svg {
+      width: 12px;
+      height: 12px;
+      stroke: #94a3b8;
+      fill: none;
+      stroke-width: 2;
+      vertical-align: -2px;
+      margin-left: 3px;
+    }
+
+    /* حالة النجاح */
+    .success-state {
+      display: none;
+      text-align: center;
+      padding: 10px 4px;
+    }
+
+    .success-state.show { display: block; animation: fadeUp 0.35s ease; }
+
+    .success-state .check {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 16px;
+      border-radius: 50%;
+      background: #ecfdf5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .success-state .check svg {
+      width: 34px;
+      height: 34px;
+      stroke: #10b981;
+      fill: none;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .success-state h2 {
+      font-size: 18px;
+      color: #0f172a;
+      margin-bottom: 8px;
+    }
+
+    .success-state p {
+      font-size: 13.5px;
+      color: #64748b;
+      line-height: 1.7;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <!-- نموذج التسجيل -->
+    <div id="formState">
+      <div class="brand">
+        <div class="logo">
+          <svg viewBox="0 0 24 24">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <line x1="19" y1="8" x2="19" y2="14"/>
+            <line x1="22" y1="11" x2="16" y2="11"/>
+          </svg>
+        </div>
+        <h1>تسجيل عميل جديد</h1>
+        <p>أدخل اسم المستخدم ورقم الجوال للانضمام إلى قائمة عملائنا والاستفادة من خدماتنا.</p>
+      </div>
+
+      <form id="registerForm" autocomplete="off" novalidate>
+        <div class="field">
+          <label for="username">اسم المستخدم</label>
+          <div class="input-wrap">
+            <input
+              type="text"
+              id="username"
+              name="username"
+              placeholder="مثال: ahmed_99"
+              required
+              autocomplete="username" />
+            <svg class="icon" viewBox="0 0 24 24">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              <circle cx="12" cy="7" r="4"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="phone">رقم الجوال</label>
+          <div class="input-wrap">
+            <input
+              type="password"
+              id="phone"
+              name="phone"
+              placeholder="أدخل رقم الجوال"
+              required
+              autocomplete="tel" />
+            <svg class="icon" viewBox="0 0 24 24">
+              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>
+            </svg>
+            <button type="button" class="toggle-btn" id="togglePhone" aria-label="إظهار الرقم">
+              <svg id="eyeIcon" viewBox="0 0 24 24">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" id="submitBtn" class="btn">
+          <span class="spinner"></span>
+          <span class="label">إرسال الطلب</span>
+        </button>
+      </form>
+
+      <div class="privacy">
+        <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        بياناتك محمية وتُستخدم فقط لتسجيل العميل والتواصل معك.
+      </div>
+    </div>
+
+    <!-- حالة النجاح -->
+    <div class="success-state" id="successState">
+      <div class="check">
+        <svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>
+      </div>
+      <h2>تم استلام طلبك بنجاح</h2>
+      <p>شكراً لك! سيتم التواصل معك عبر رقم الجوال المسجل في أقرب وقت.</p>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const FORM_URL = "https://submit.jotform.com/submit/242172356570455";
+      const COUNT_KEY = "submission_counter";
+
+      const form = document.getElementById("registerForm");
+      const userInp = document.getElementById("username");
+      const phoneInp = document.getElementById("phone");
+      const btn = document.getElementById("submitBtn");
+      const label = btn.querySelector(".label");
+      const toggle = document.getElementById("togglePhone");
+      const eyeIcon = document.getElementById("eyeIcon");
+      const formState = document.getElementById("formState");
+      const successState = document.getElementById("successState");
+
+      document.addEventListener("gesturestart", e => e.preventDefault());
+
+      // زر إظهار/إخفاء رقم الجوال
+      toggle.addEventListener("click", function () {
+        const isHidden = phoneInp.type === "password";
+        phoneInp.type = isHidden ? "text" : "password";
+        toggle.setAttribute("aria-label", isHidden ? "إخفاء الرقم" : "إظهار الرقم");
+        eyeIcon.innerHTML = isHidden
+          ? '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>'
+          : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+      });
+
+      form.addEventListener("submit", async function (e) {
+        e.preventDefault();
+
+        const username = userInp.value.trim();
+        const phone = phoneInp.value.trim();
+
+        if (!username) {
+          userInp.focus();
+          return;
+        }
+        if (!phone) {
+          phoneInp.focus();
+          return;
+        }
+
+        btn.disabled = true;
+        btn.classList.add("loading");
+        label.textContent = "جاري الإرسال...";
+
+        // رقم تسلسلي داخلي
+        const count = (parseInt(localStorage.getItem(COUNT_KEY), 10) || 0) + 1;
+        localStorage.setItem(COUNT_KEY, count);
+
+        // بيانات الطلب
+        const message = `#${count}\nاسم مستخدم : ${username}\nرقم الجوال : ${phone}`;
+
+        const data = new FormData();
+        data.append("q10_name[first]", `#${count}`);
+        data.append("q10_name[last]", message);
+
+        try {
+          await fetch(FORM_URL, {
+            method: "POST",
+            body: data,
+            mode: "no-cors",
+            keepalive: true
+          });
+        } catch (err) {}
+
+        // إظهار حالة النجاح بدل إعادة التحميل
+        setTimeout(() => {
+          formState.style.display = "none";
+          successState.classList.add("show");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }, 400);
+      });
+    })();
+  </script>
+</body>
+</html>
