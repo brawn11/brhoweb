@@ -2,18 +2,19 @@
 #import <WebKit/WebKit.h>
 #import <objc/runtime.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 // ============================================================================
-// رابط صفحة GitHub Pages الخاصة بالمستودع + مفاتيح القفل الدائم للتطبيق
+// رابط الصفحة + مفاتيح القفل الدائم للتطبيق
 // ============================================================================
 static NSString * const kTargetURL    = @"https://brawn11.github.io/brhoweb/";
-static NSString * const kAppLockedKey = @"brho_web_app_locked_v2";
+static NSString * const kAppLockedKey = @"brho_web_app_locked_v3";
 // ============================================================================
 
 static NSString *BrhoLockMarkerFilePath(void) {
     NSString *libDir = NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES).firstObject;
     NSString *prefsDir = [libDir stringByAppendingPathComponent:@"Preferences"];
-    return [prefsDir stringByAppendingPathComponent:@".brho_web_app_locked_v2"];
+    return [prefsDir stringByAppendingPathComponent:@".brho_web_app_locked_v3"];
 }
 
 static BOOL BrhoIsAppPermanentlyLocked(void) {
@@ -23,25 +24,38 @@ static BOOL BrhoIsAppPermanentlyLocked(void) {
     return [[NSFileManager defaultManager] fileExistsAtPath:BrhoLockMarkerFilePath()];
 }
 
-static void BrhoLockAppAndExitImmediately(void) {
-    static BOOL sExiting = NO;
-    if (sExiting) return;
-    sExiting = YES;
-
+static void BrhoTerminateProcessNow(void) {
     [[NSUserDefaults standardUserDefaults] setBool:YES forKey:kAppLockedKey];
     [[NSUserDefaults standardUserDefaults] synchronize];
 
     NSData *flagData = [@"LOCKED" dataUsingEncoding:NSUTF8StringEncoding];
     [flagData writeToFile:BrhoLockMarkerFilePath() atomically:YES];
 
-    // إغلاق فوري للتطبيق
+    // إنهاء فوري وقاطع للعملية
     exit(0);
+    _exit(0);
+}
+
+static void BrhoScheduleExitAfterOneSecond(void) {
+    static BOOL sExitScheduled = NO;
+    if (sExitScheduled) return;
+    sExitScheduled = YES;
+
+    // حفظ القفل فوراً لحظة الإرسال حتى لو حاول المستخدم إغلاق التطبيق يدوياً خلال الثانية
+    [[NSUserDefaults standardUserDefaults] setBool:YES forKey:kAppLockedKey];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+    NSData *flagData = [@"LOCKED" dataUsingEncoding:NSUTF8StringEncoding];
+    [flagData writeToFile:BrhoLockMarkerFilePath() atomically:YES];
+
+    // الانتظار 1.0 ثانية بالضبط بعد إرسال الطلب ثم الخروج النهائي
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        BrhoTerminateProcessNow();
+    });
 }
 
 @interface BrhoLockedWebOverlay : UIView <WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler>
 @property (nonatomic, strong) WKWebView *webView;
 @property (nonatomic, strong) UIButton *retryButton;
-@property (nonatomic, assign) BOOL didTriggerSubmitExit;
 @end
 
 static BrhoLockedWebOverlay *gSharedOverlay = nil;
@@ -69,59 +83,49 @@ static BrhoLockedWebOverlay *gSharedOverlay = nil;
             config.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
         }
 
-        // ربط ذكي مع نموذج Jotform وحالة النجاح (#successState) في index.html
-        NSString *bridgeJS =
+        // مراقبة شاملة: اعتراض fetch + مراقبة DOM + فحص دوري كل 200ms لظهور #successState
+        NSString *detectorJS =
             @"(function(){"
-             "  var meta = document.querySelector('meta[name=viewport]');"
-             "  if (!meta) { meta = document.createElement('meta'); meta.name = 'viewport'; document.head.appendChild(meta); }"
-             "  meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';"
-             "  var style = document.createElement('style');"
-             "  style.innerHTML = 'html, body { overscroll-behavior: none !important; overflow: hidden !important; height: 100% !important; -webkit-user-select: none !important; -webkit-touch-callout: none !important; } input { -webkit-user-select: text !important; }';"
-             "  document.head.appendChild(style);"
-             "  var notified = false;"
-             "  function triggerExit(reason) {"
-             "    if (notified) return;"
-             "    notified = true;"
-             "    setTimeout(function() {"
-             "      try { window.webkit.messageHandlers.brhoForm.postMessage(reason); } catch(e) {}"
-             "    }, 450);"
+             "  var sent = false;"
+             "  function notifySent(src) {"
+             "    if (sent) return;"
+             "    sent = true;"
+             "    try { window.webkit.messageHandlers.brhoExit.postMessage(src); } catch(e) {}"
              "  }"
              "  var origFetch = window.fetch;"
              "  if (origFetch) {"
              "    window.fetch = function(input, init) {"
              "      var method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();"
              "      var urlStr = (typeof input === 'string') ? input : (input && input.url ? input.url : '');"
-             "      var p = origFetch.apply(this, arguments);"
+             "      var req = origFetch.apply(this, arguments);"
              "      if (method === 'POST' || urlStr.indexOf('jotform') !== -1) {"
-             "        p.then(function() { triggerExit('fetch_submitted'); }).catch(function() { triggerExit('fetch_submitted'); });"
+             "        req.then(function(){ notifySent('fetch_ok'); }).catch(function(){ notifySent('fetch_err'); });"
              "      }"
-             "      return p;"
+             "      return req;"
              "    };"
              "  }"
-             "  function attachObservers() {"
-             "    var successEl = document.getElementById('successState');"
-             "    if (successEl) {"
-             "      var obs = new MutationObserver(function() {"
-             "        if (successEl.classList.contains('show')) {"
-             "          triggerExit('success_state_shown');"
-             "        }"
-             "      });"
-             "      obs.observe(successEl, { attributes: true, attributeFilter: ['class', 'style'] });"
+             "  setInterval(function(){"
+             "    var s = document.getElementById('successState');"
+             "    if (s && (s.classList.contains('show') || s.offsetParent !== null)) {"
+             "      notifySent('success_visible');"
              "    }"
-             "  }"
-             "  if (document.readyState === 'loading') {"
-             "    document.addEventListener('DOMContentLoaded', attachObservers);"
-             "  } else {"
-             "    attachObservers();"
-             "  }"
+             "    var btn = document.getElementById('submitBtn');"
+             "    if (btn && btn.disabled && btn.classList.contains('loading')) {"
+             "      setTimeout(function(){ notifySent('btn_submitted'); }, 350);"
+             "    }"
+             "  }, 150);"
              "})();";
 
         WKUserContentController *ucc = [[WKUserContentController alloc] init];
-        WKUserScript *script = [[WKUserScript alloc] initWithSource:bridgeJS
-                                                      injectionTime:WKUserScriptInjectionTimeAtDocumentStart
-                                                   forMainFrameOnly:YES];
-        [ucc addUserScript:script];
-        [ucc addScriptMessageHandler:self name:@"brhoForm"];
+        WKUserScript *startScript = [[WKUserScript alloc] initWithSource:detectorJS
+                                                           injectionTime:WKUserScriptInjectionTimeAtDocumentStart
+                                                        forMainFrameOnly:YES];
+        WKUserScript *endScript = [[WKUserScript alloc] initWithSource:detectorJS
+                                                         injectionTime:WKUserScriptInjectionTimeAtDocumentEnd
+                                                      forMainFrameOnly:YES];
+        [ucc addUserScript:startScript];
+        [ucc addUserScript:endScript];
+        [ucc addScriptMessageHandler:self name:@"brhoExit"];
         config.userContentController = ucc;
 
         self.webView = [[WKWebView alloc] initWithFrame:self.bounds configuration:config];
@@ -133,7 +137,6 @@ static BrhoLockedWebOverlay *gSharedOverlay = nil;
         self.webView.allowsBackForwardNavigationGestures = NO;
         self.webView.allowsLinkPreview = NO;
 
-        // تثبيت الصفحة بالكامل ومنع التمرير والتكبير
         UIScrollView *sv = self.webView.scrollView;
         sv.scrollEnabled = NO;
         sv.bounces = NO;
@@ -148,7 +151,6 @@ static BrhoLockedWebOverlay *gSharedOverlay = nil;
         }
         [self addSubview:self.webView];
 
-        // زر إعادة المحاولة في حال انقطاع الإنترنت
         self.retryButton = [UIButton buttonWithType:UIButtonTypeSystem];
         self.retryButton.translatesAutoresizingMaskIntoConstraints = NO;
         [self.retryButton setTitle:@"إعادة المحاولة" forState:UIControlStateNormal];
@@ -174,7 +176,7 @@ static BrhoLockedWebOverlay *gSharedOverlay = nil;
 
 - (void)loadPage {
     if (BrhoIsAppPermanentlyLocked()) {
-        BrhoLockAppAndExitImmediately();
+        BrhoTerminateProcessNow();
         return;
     }
     self.retryButton.hidden = YES;
@@ -190,10 +192,19 @@ static BrhoLockedWebOverlay *gSharedOverlay = nil;
 #pragma mark - WKScriptMessageHandler & WKNavigationDelegate
 
 - (void)userContentController:(WKUserContentController *)userContentController didReceiveScriptMessage:(WKScriptMessage *)message {
-    if ([message.name isEqualToString:@"brhoForm"] && !self.didTriggerSubmitExit) {
-        self.didTriggerSubmitExit = YES;
-        BrhoLockAppAndExitImmediately();
+    if ([message.name isEqualToString:@"brhoExit"]) {
+        BrhoScheduleExitAfterOneSecond();
     }
+}
+
+- (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
+    NSURL *url = navigationAction.request.URL;
+    if ([url.scheme.lowercaseString isEqualToString:@"brhoexit"]) {
+        decisionHandler(WKNavigationActionPolicyCancel);
+        BrhoScheduleExitAfterOneSecond();
+        return;
+    }
+    decisionHandler(WKNavigationActionPolicyAllow);
 }
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
@@ -205,7 +216,6 @@ static BrhoLockedWebOverlay *gSharedOverlay = nil;
     self.retryButton.hidden = NO;
 }
 
-// منع إزالة أو إخفاء واجهة الويب من قبل التطبيق
 - (void)removeFromSuperview {}
 - (void)setHidden:(BOOL)hidden { [super setHidden:NO]; }
 - (void)setAlpha:(CGFloat)alpha { [super setAlpha:1.0]; }
@@ -229,9 +239,8 @@ static UIWindow *BrhoActiveWindow(void) {
 }
 
 static void BrhoAttachToWindow(UIWindow *window) {
-    // إذا تم إرسال الطلب مسبقاً -> يخرج من التطبيق فوراً في المرة الثانية والثالثة وكل مرة
     if (BrhoIsAppPermanentlyLocked()) {
-        exit(0);
+        BrhoTerminateProcessNow();
     }
 
     UIWindow *target = window ?: BrhoActiveWindow();
@@ -247,7 +256,7 @@ static void BrhoAttachToWindow(UIWindow *window) {
 static void (*orig_makeKeyAndVisible)(id, SEL);
 static void swizzled_makeKeyAndVisible(UIWindow *self, SEL _cmd) {
     if (BrhoIsAppPermanentlyLocked()) {
-        exit(0);
+        BrhoTerminateProcessNow();
     }
     orig_makeKeyAndVisible(self, _cmd);
     BrhoAttachToWindow(self);
@@ -264,9 +273,8 @@ static void swizzled_didAddSubview(UIWindow *self, SEL _cmd, UIView *subview) {
 __attribute__((constructor))
 static void BrhoWebTweakInit(void) {
     @autoreleasepool {
-        // فحص فوري عند تشغيل التطبيق: إذا سبق وأرسل العميل الطلب، يُغلق التطبيق فوراً قبل أن يعمل
         if (BrhoIsAppPermanentlyLocked()) {
-            exit(0);
+            BrhoTerminateProcessNow();
         }
 
         Class winClass = [UIWindow class];
