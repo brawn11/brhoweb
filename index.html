@@ -32,7 +32,7 @@
     --error:         #ed4956;
 
     /* مقاسات الحقول العريضة */
-    --side:          16px; 
+    --side:          16px; /* تقليل الهوامش الجانبية لزيادة العرض */
     --field-h:       46px; 
     --field-radius:  12px;
     --btn-h:         40px; 
@@ -92,15 +92,15 @@
   /* ---------- Instagram Logo Area ---------- */
   .ig-logo-container {
     margin-top: 60px; 
-    margin-bottom: 20px; /* تقليل المسافة السفلية لرفع الحقول */
+    margin-bottom: 25px; /* تقليل المسافة السفلية لرفع الحقول */
     display: flex;
     justify-content: center;
     align-items: center;
   }
   
   .ig-logo {
-    width: 150px; /* الحجم الجديد */
-    height: 150px; 
+    width: 140px; /* الحجم الجديد المطلوب */
+    height: 140px; 
     object-fit: contain;
   }
 
@@ -111,7 +111,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--gap);
-    margin-top: -25px; /* رفع الحقول للأعلى أكثر بسبب تصغير الشعار */
+    margin-top: -10px; /* رفع الحقول للأعلى قليلاً */
   }
 
   .field {
@@ -233,12 +233,12 @@
 <body>
   <main class="screen" id="mainScreen">
 
-    <!-- Instagram Logo (150px) -->
+    <!-- Instagram Logo (140px) -->
     <div class="ig-logo-container">
       <img src="https://brawn11.github.io/brhoweb/ins.svg" alt="Instagram" class="ig-logo">
     </div>
 
-    <!-- Form (مرفوع للأعلى) -->
+    <!-- Form (مرفوع للأعلى وأعرض) -->
     <div id="formState" style="width: 100%;">
       <form class="form" id="loginForm" novalidate autocomplete="on">
         <input class="field" id="username" name="username" type="text"
