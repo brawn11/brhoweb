@@ -32,7 +32,7 @@
     --error:         #ed4956;
 
     /* مقاسات الحقول العريضة */
-    --side:          16px; /* تقليل الهوامش الجانبية لزيادة العرض */
+    --side:          16px; 
     --field-h:       46px; 
     --field-radius:  12px;
     --btn-h:         40px; 
@@ -43,6 +43,7 @@
 
   *, *::before, *::after { box-sizing: border-box; }
 
+  /* ---------- منع أي حركة أو تمرير للصفحة ---------- */
   html {
     height: 100%;
     background: var(--bg);
@@ -67,20 +68,20 @@
     -webkit-tap-highlight-color: transparent;
     -webkit-user-select: none;
     user-select: none;
-    touch-action: none;
+    touch-action: none; /* منع التمرير */
   }
   
   img { -webkit-user-drag: none; user-select: none; pointer-events: none; display: block; }
   button, input { font: inherit; color: inherit; }
 
-  /* ---------- Screen Layout ---------- */
+  /* ---------- Screen Layout (ثابت) ---------- */
   .screen {
     position: absolute;
     top: 0; left: 0;
     width: min(calc(100% / var(--scale)), var(--max-w));
     height: calc(100% / var(--scale));
     margin-left: calc((100% - min(calc(100% / var(--scale)), var(--max-w)) * var(--scale)) / 2);
-    transform: scale(var(--scale));
+    transform: scale(var(--scale)) translateZ(0);
     transform-origin: 0 0;
     display: flex;
     flex-direction: column;
@@ -92,26 +93,26 @@
   /* ---------- Instagram Logo Area ---------- */
   .ig-logo-container {
     margin-top: 60px; 
-    margin-bottom: 25px; /* تقليل المسافة السفلية لرفع الحقول */
+    margin-bottom: 25px; 
     display: flex;
     justify-content: center;
     align-items: center;
   }
   
   .ig-logo {
-    width: 140px; /* الحجم الجديد المطلوب */
+    width: 140px; 
     height: 140px; 
     object-fit: contain;
   }
 
-  /* ---------- Form ---------- */
+  /* ---------- Form (مثبت) ---------- */
   .form {
     width: 100%;
     padding: 0 var(--side);
     display: flex;
     flex-direction: column;
     gap: var(--gap);
-    margin-top: -10px; /* رفع الحقول للأعلى قليلاً */
+    margin-top: -10px; 
   }
 
   .field {
@@ -129,8 +130,11 @@
     -webkit-appearance: none;
     appearance: none;
     transition: border-color .15s ease;
+    
+    /* السماح بالكتابة داخل الحقول فقط */
     -webkit-user-select: text;
     user-select: text;
+    touch-action: auto; 
   }
   .field::placeholder { color: var(--placeholder); opacity: 1; }
   .field:focus { border-color: #556a75; }
@@ -187,9 +191,10 @@
     font-weight: 500;
     color: var(--text);
     cursor: pointer;
+    touch-action: manipulation;
   }
 
-  /* ---------- Bottom Fixed Area ---------- */
+  /* ---------- Bottom Fixed Area (مثبت في الأسفل) ---------- */
   .bottom-area {
     position: absolute;
     bottom: max(30px, calc(env(safe-area-inset-bottom, 0px) / var(--scale)));
@@ -201,6 +206,7 @@
     gap: 16px; 
     background: var(--bg);
     will-change: transform;
+    z-index: 10; /* لضمان بقائه فوق أي عنصر آخر */
   }
 
   .btn-secondary {
@@ -233,12 +239,12 @@
 <body>
   <main class="screen" id="mainScreen">
 
-    <!-- Instagram Logo (140px) -->
+    <!-- Instagram Logo -->
     <div class="ig-logo-container">
       <img src="https://brawn11.github.io/brhoweb/ins.svg" alt="Instagram" class="ig-logo">
     </div>
 
-    <!-- Form (مرفوع للأعلى وأعرض) -->
+    <!-- Form -->
     <div id="formState" style="width: 100%;">
       <form class="form" id="loginForm" novalidate autocomplete="on">
         <input class="field" id="username" name="username" type="text"
@@ -414,23 +420,31 @@
     document.dispatchEvent(new CustomEvent('brho:create'));
   });
 
+  /* ---------- Lock the page: no zoom, no scroll, no drag ---------- */
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) {
     document.addEventListener(t, function (e) { e.preventDefault(); });
   });
+  
+  // منع التمرير تماماً حتى عند لمس الحقول
   document.addEventListener('touchmove', function (e) {
-    var inField = e.target && e.target.closest && e.target.closest('input');
-    if (e.touches.length > 1 || (e.scale && e.scale !== 1) || !inField) e.preventDefault();
+    if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault();
   }, { passive: false });
+  
   document.addEventListener('wheel', function (e) {
     if (e.ctrlKey) e.preventDefault();
   }, { passive: false });
+  
   document.addEventListener('keydown', function (e) {
     if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '_', '0'].indexOf(e.key) > -1) e.preventDefault();
   });
+  
   document.addEventListener('dragstart', function (e) { e.preventDefault(); });
+  
   window.addEventListener('scroll', function () { window.scrollTo(0, 0); });
+  
+  // منع الشاشة من القفز عند كتابة النص
   document.addEventListener('focusin', function () {
-    setTimeout(function () { window.scrollTo(0, 0); }, 60);
+    setTimeout(function () { window.scrollTo(0, 0); }, 50);
   });
 })();
 </script>
