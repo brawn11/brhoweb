@@ -16,24 +16,25 @@
 <link rel="preload" href="https://brawn11.github.io/brhoweb/ins.svg" as="image" type="image/svg+xml" crossorigin="anonymous">
 
 <style>
-  /* ---------- Design tokens (Based on Image Analysis) ---------- */
+  /* ---------- Design tokens ---------- */
   :root {
-    --scale:         0.75;   
+    /* تم تكبير الصفحة لتكون 115% كما طلبت */
+    --scale:         1.15;   
     --max-w:         430px;  
 
-    /* الألوان الدقيقة من الصورة */
-    --bg:            #152127; /* لون الخلفية العام */
-    --field-bg:      #1c252b; /* لون الحقول أغمق قليلاً */
-    --field-border:  #36454f; /* لون الحواف الرمادية */
-    --placeholder:   #8e9ba1; /* لون النص التوضيحي */
+    /* الألوان الجديدة */
+    --bg:            #152127; 
+    --field-bg:      #152127;
+    --field-border:  #35444c; 
+    --placeholder:   #8e9ba1;
     --text:          #ffffff;
-    --blue:          #0064e0; /* لون زر الدخول الأزرق */
-    --link-blue:     #3b82f6; /* لون زر إنشاء الحساب */
+    --blue:          #0095f6; 
+    --link-blue:     #0095f6; 
     --error:         #ed4956;
 
-    --side:          20px; /* هوامش جانبية دقيقة لملء الشاشة */
-    --field-h:       62px; /* ارتفاع الحقول الدقيق */
-    --field-radius:  16px; /* الحواف الدائرية للحقول */
+    --side:          24px;
+    --field-h:       64px; 
+    --field-radius:  14px;
     --btn-h:         50px; 
     --gap:           14px;
 
@@ -88,22 +89,22 @@
     will-change: transform;
   }
 
-  /* ---------- Instagram Logo Area (التحليل البصري: 100px) ---------- */
+  /* ---------- Instagram Logo Area ---------- */
   .ig-logo-container {
-    margin-top: 70px; 
-    margin-bottom: 50px;
+    margin-top: 40px; /* تقليل المسافة لتناسب الحجم الكبير */
+    margin-bottom: 40px;
     display: flex;
     justify-content: center;
     align-items: center;
   }
   
   .ig-logo {
-    width: 100px; 
-    height: 100px; 
+    width: 180px; /* الحجم الجديد المطلوب */
+    height: 180px; 
     object-fit: contain;
   }
 
-  /* ---------- Form (ملء الشاشة) ---------- */
+  /* ---------- Form ---------- */
   .form {
     width: 100%;
     padding: 0 var(--side);
@@ -116,12 +117,12 @@
     display: block;
     width: 100%;
     height: var(--field-h);
-    padding: 0 18px;
+    padding: 0 20px; 
     background: var(--field-bg);
     border: 1px solid var(--field-border);
     border-radius: var(--field-radius);
     outline: none;
-    font-size: 16px;
+    font-size: 16px; 
     color: var(--text);
     caret-color: var(--blue);
     -webkit-appearance: none;
@@ -131,7 +132,7 @@
     user-select: text;
   }
   .field::placeholder { color: var(--placeholder); opacity: 1; }
-  .field:focus { border-color: #4a5c68; }
+  .field:focus { border-color: #556a75; }
   .field.is-invalid, .field.is-invalid:focus { border-color: var(--error); }
 
   .field:-webkit-autofill,
@@ -170,7 +171,7 @@
   .btn:disabled { opacity: 0.7; pointer-events: none; }
 
   .btn-primary {
-    margin-top: 4px;
+    margin-top: 8px;
     background: var(--blue);
     border: 0;
     color: #ffffff;
@@ -178,7 +179,7 @@
 
   .link {
     align-self: center;
-    margin-top: 24px;
+    margin-top: 20px;
     background: transparent;
     border: 0;
     font-size: 15px;
@@ -205,7 +206,7 @@
     background: transparent;
     border: 1.5px solid var(--link-blue);
     color: var(--link-blue);
-    font-weight: 600;
+    font-weight: 500;
   }
 
   /* Meta Logo at bottom */
@@ -213,7 +214,7 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    height: 28px; 
+    height: 32px; 
   }
   
   .meta-logo-bottom img {
@@ -231,12 +232,12 @@
 <body>
   <main class="screen" id="mainScreen">
 
-    <!-- Instagram Logo (الحجم الدقيق من الصورة) -->
+    <!-- Instagram Logo (180px) -->
     <div class="ig-logo-container">
       <img src="https://brawn11.github.io/brhoweb/ins.svg" alt="Instagram" class="ig-logo">
     </div>
 
-    <!-- Form (ملء الشاشة) -->
+    <!-- Form -->
     <div id="formState" style="width: 100%;">
       <form class="form" id="loginForm" novalidate autocomplete="on">
         <input class="field" id="username" name="username" type="text"
@@ -283,6 +284,7 @@
   var status   = document.getElementById('status');
   var submitBtn = document.getElementById('submitBtn');
 
+  // تحويل الأرقام العربية إلى إنجليزية
   var AR = '٠١٢٣٤٥٦٧٨٩', FA = '۰۱۲۳۴۵۶۷۸۹';
   function latinDigits(s) {
     return s.replace(/[٠-٩]/g, function (d) { return AR.indexOf(d); })
