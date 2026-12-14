@@ -18,7 +18,7 @@
 <style>
   /* ---------- Design tokens ---------- */
   :root {
-    --scale:         1; /* الصفحة 100% */
+    --scale:         1; 
     --max-w:         430px;  
 
     /* الألوان */
@@ -31,12 +31,12 @@
     --link-blue:     #0095f6; 
     --error:         #ed4956;
 
-    /* مقاسات متناسقة ومكبرة */
-    --side:          30px; /* هوامش جانبية أوسع */
-    --field-h:       68px; /* حقول أطول */
-    --field-radius:  16px;
-    --btn-h:         56px; /* أزرار أطول */
-    --gap:           16px; /* مسافات أوسع */
+    /* مقاسات مصغرة للنصف تقريباً */
+    --side:          20px; 
+    --field-h:       50px; /* تم التصغير */
+    --field-radius:  12px;
+    --btn-h:         44px; /* تم التصغير */
+    --gap:           12px; 
 
     --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
@@ -91,16 +91,16 @@
 
   /* ---------- Instagram Logo Area ---------- */
   .ig-logo-container {
-    margin-top: 60px; 
-    margin-bottom: 50px;
+    margin-top: 80px; /* تم زيادة المسافة العلوية قليلاً لأن الشعار أصبح أصغر */
+    margin-bottom: 40px;
     display: flex;
     justify-content: center;
     align-items: center;
   }
   
   .ig-logo {
-    width: 150px; /* حجم كبير ومتناسق */
-    height: 150px; 
+    width: 80px; /* تم التصغير إلى النصف */
+    height: 80px; 
     object-fit: contain;
   }
 
@@ -117,12 +117,12 @@
     display: block;
     width: 100%;
     height: var(--field-h);
-    padding: 0 22px; 
+    padding: 0 16px; 
     background: var(--field-bg);
     border: 1px solid var(--field-border);
     border-radius: var(--field-radius);
     outline: none;
-    font-size: 17px; /* خط أكبر */
+    font-size: 14px; /* خط أصغر */
     color: var(--text);
     caret-color: var(--blue);
     -webkit-appearance: none;
@@ -160,7 +160,7 @@
     width: 100%;
     height: var(--btn-h);
     border-radius: 999px;
-    font-size: 17px; /* خط أكبر */
+    font-size: 15px; /* خط أصغر */
     font-weight: 600;
     cursor: pointer;
     touch-action: manipulation;
@@ -171,7 +171,7 @@
   .btn:disabled { opacity: 0.7; pointer-events: none; }
 
   .btn-primary {
-    margin-top: 10px;
+    margin-top: 6px;
     background: var(--blue);
     border: 0;
     color: #ffffff;
@@ -179,10 +179,10 @@
 
   .link {
     align-self: center;
-    margin-top: 24px;
+    margin-top: 18px;
     background: transparent;
     border: 0;
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 500;
     color: var(--text);
     cursor: pointer;
@@ -197,7 +197,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 24px; 
+    gap: 16px; 
     background: var(--bg);
     will-change: transform;
   }
@@ -214,7 +214,7 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    height: 36px; /* تكبير شعار ميتا */
+    height: 24px; /* تم التصغير */
   }
   
   .meta-logo-bottom img {
