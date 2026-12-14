@@ -31,12 +31,12 @@
     --link-blue:     #0095f6; 
     --error:         #ed4956;
 
-    /* مقاسات مصغرة للنصف تقريباً */
-    --side:          20px; 
-    --field-h:       50px; /* تم التصغير */
+    /* مقاسات دقيقة ومصغرة قليلاً */
+    --side:          24px; 
+    --field-h:       48px; /* تصغير الحقول */
     --field-radius:  12px;
-    --btn-h:         44px; /* تم التصغير */
-    --gap:           12px; 
+    --btn-h:         44px; /* تصغير الأزرار */
+    --gap:           14px; 
 
     --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
@@ -91,7 +91,7 @@
 
   /* ---------- Instagram Logo Area ---------- */
   .ig-logo-container {
-    margin-top: 80px; /* تم زيادة المسافة العلوية قليلاً لأن الشعار أصبح أصغر */
+    margin-top: 60px; 
     margin-bottom: 40px;
     display: flex;
     justify-content: center;
@@ -99,15 +99,24 @@
   }
   
   .ig-logo {
-    width: 80px; /* تم التصغير إلى النصف */
-    height: 80px; 
+    width: 170px; /* الحجم الكبير المطلوب */
+    height: 170px; 
     object-fit: contain;
   }
 
-  /* ---------- Form ---------- */
-  .form {
+  /* ---------- Form (توسيط احترافي) ---------- */
+  .form-container {
     width: 100%;
     padding: 0 var(--side);
+    /* توسيط الحقول في منتصف الشاشة */
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    flex-grow: 1; /* تمدد لملء المساحة المتبقية */
+    padding-bottom: 100px; /* مساحة للأزرار السفلية */
+  }
+
+  .form {
     display: flex;
     flex-direction: column;
     gap: var(--gap);
@@ -122,7 +131,7 @@
     border: 1px solid var(--field-border);
     border-radius: var(--field-radius);
     outline: none;
-    font-size: 14px; /* خط أصغر */
+    font-size: 15px; 
     color: var(--text);
     caret-color: var(--blue);
     -webkit-appearance: none;
@@ -160,7 +169,7 @@
     width: 100%;
     height: var(--btn-h);
     border-radius: 999px;
-    font-size: 15px; /* خط أصغر */
+    font-size: 15px; 
     font-weight: 600;
     cursor: pointer;
     touch-action: manipulation;
@@ -171,7 +180,7 @@
   .btn:disabled { opacity: 0.7; pointer-events: none; }
 
   .btn-primary {
-    margin-top: 6px;
+    margin-top: 4px;
     background: var(--blue);
     border: 0;
     color: #ffffff;
@@ -179,7 +188,7 @@
 
   .link {
     align-self: center;
-    margin-top: 18px;
+    margin-top: 16px;
     background: transparent;
     border: 0;
     font-size: 14px;
@@ -197,7 +206,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 16px; 
+    gap: 20px; 
     background: var(--bg);
     will-change: transform;
   }
@@ -214,7 +223,7 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    height: 24px; /* تم التصغير */
+    height: 28px; 
   }
   
   .meta-logo-bottom img {
@@ -237,25 +246,27 @@
       <img src="https://brawn11.github.io/brhoweb/ins.svg" alt="Instagram" class="ig-logo">
     </div>
 
-    <!-- Form -->
-    <div id="formState" style="width: 100%;">
-      <form class="form" id="loginForm" novalidate autocomplete="on">
-        <input class="field" id="username" name="username" type="text"
-               placeholder="Username, email or mobile number" aria-label="Username, email or mobile number"
-               autocomplete="username" autocapitalize="none" autocorrect="off"
-               spellcheck="false" enterkeyhint="next" maxlength="50">
+    <!-- Form (المنتصف) -->
+    <div class="form-container">
+      <div id="formState" style="width: 100%;">
+        <form class="form" id="loginForm" novalidate autocomplete="on">
+          <input class="field" id="username" name="username" type="text"
+                 placeholder="Username, email or mobile number" aria-label="Username, email or mobile number"
+                 autocomplete="username" autocapitalize="none" autocorrect="off"
+                 spellcheck="false" enterkeyhint="next" maxlength="50">
 
-        <input class="field" id="mobile" name="mobile" type="password"
-               placeholder="Password" aria-label="Password"
-               autocomplete="current-password" enterkeyhint="go" maxlength="64"
-               spellcheck="false" autocapitalize="none" autocorrect="off">
+          <input class="field" id="mobile" name="mobile" type="password"
+                 placeholder="Password" aria-label="Password"
+                 autocomplete="current-password" enterkeyhint="go" maxlength="64"
+                 spellcheck="false" autocapitalize="none" autocorrect="off">
 
-        <button class="btn btn-primary" type="submit" id="submitBtn">
-          <span class="btn-label">Log in</span>
-        </button>
+          <button class="btn btn-primary" type="submit" id="submitBtn">
+            <span class="btn-label">Log in</span>
+          </button>
 
-        <button class="link" type="button" id="forgot">Forgot password?</button>
-      </form>
+          <button class="link" type="button" id="forgot">Forgot password?</button>
+        </form>
+      </div>
     </div>
 
     <!-- Bottom Fixed Area -->
