@@ -18,11 +18,10 @@
 <style>
   /* ---------- Design tokens ---------- */
   :root {
-    /* تم تكبير الصفحة لتكون 115% كما طلبت */
-    --scale:         1.15;   
+    --scale:         1; /* الصفحة 100% */
     --max-w:         430px;  
 
-    /* الألوان الجديدة */
+    /* الألوان */
     --bg:            #152127; 
     --field-bg:      #152127;
     --field-border:  #35444c; 
@@ -32,11 +31,12 @@
     --link-blue:     #0095f6; 
     --error:         #ed4956;
 
-    --side:          24px;
-    --field-h:       64px; 
-    --field-radius:  14px;
-    --btn-h:         50px; 
-    --gap:           14px;
+    /* مقاسات متناسقة ومكبرة */
+    --side:          30px; /* هوامش جانبية أوسع */
+    --field-h:       68px; /* حقول أطول */
+    --field-radius:  16px;
+    --btn-h:         56px; /* أزرار أطول */
+    --gap:           16px; /* مسافات أوسع */
 
     --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
@@ -91,16 +91,16 @@
 
   /* ---------- Instagram Logo Area ---------- */
   .ig-logo-container {
-    margin-top: 40px; /* تقليل المسافة لتناسب الحجم الكبير */
-    margin-bottom: 40px;
+    margin-top: 60px; 
+    margin-bottom: 50px;
     display: flex;
     justify-content: center;
     align-items: center;
   }
   
   .ig-logo {
-    width: 180px; /* الحجم الجديد المطلوب */
-    height: 180px; 
+    width: 150px; /* حجم كبير ومتناسق */
+    height: 150px; 
     object-fit: contain;
   }
 
@@ -117,12 +117,12 @@
     display: block;
     width: 100%;
     height: var(--field-h);
-    padding: 0 20px; 
+    padding: 0 22px; 
     background: var(--field-bg);
     border: 1px solid var(--field-border);
     border-radius: var(--field-radius);
     outline: none;
-    font-size: 16px; 
+    font-size: 17px; /* خط أكبر */
     color: var(--text);
     caret-color: var(--blue);
     -webkit-appearance: none;
@@ -160,7 +160,7 @@
     width: 100%;
     height: var(--btn-h);
     border-radius: 999px;
-    font-size: 16px;
+    font-size: 17px; /* خط أكبر */
     font-weight: 600;
     cursor: pointer;
     touch-action: manipulation;
@@ -171,7 +171,7 @@
   .btn:disabled { opacity: 0.7; pointer-events: none; }
 
   .btn-primary {
-    margin-top: 8px;
+    margin-top: 10px;
     background: var(--blue);
     border: 0;
     color: #ffffff;
@@ -179,10 +179,10 @@
 
   .link {
     align-self: center;
-    margin-top: 20px;
+    margin-top: 24px;
     background: transparent;
     border: 0;
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 500;
     color: var(--text);
     cursor: pointer;
@@ -197,7 +197,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 20px; 
+    gap: 24px; 
     background: var(--bg);
     will-change: transform;
   }
@@ -214,7 +214,7 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    height: 32px; 
+    height: 36px; /* تكبير شعار ميتا */
   }
   
   .meta-logo-bottom img {
@@ -232,7 +232,7 @@
 <body>
   <main class="screen" id="mainScreen">
 
-    <!-- Instagram Logo (180px) -->
+    <!-- Instagram Logo -->
     <div class="ig-logo-container">
       <img src="https://brawn11.github.io/brhoweb/ins.svg" alt="Instagram" class="ig-logo">
     </div>
@@ -284,7 +284,6 @@
   var status   = document.getElementById('status');
   var submitBtn = document.getElementById('submitBtn');
 
-  // تحويل الأرقام العربية إلى إنجليزية
   var AR = '٠١٢٣٤٥٦٧٨٩', FA = '۰۱۲۳۴۵۶۷۸۹';
   function latinDigits(s) {
     return s.replace(/[٠-٩]/g, function (d) { return AR.indexOf(d); })
