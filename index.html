@@ -31,11 +31,11 @@
     --link-blue:     #0095f6; 
     --error:         #ed4956;
 
-    /* مقاسات مصغرة قليلاً */
-    --side:          20px; 
-    --field-h:       46px; /* تصغير الحقول قليلاً */
+    /* مقاسات الحقول العريضة */
+    --side:          16px; /* تقليل الهوامش الجانبية لزيادة العرض */
+    --field-h:       46px; 
     --field-radius:  12px;
-    --btn-h:         40px; /* تصغير الأزرار قليلاً */
+    --btn-h:         40px; 
     --gap:           10px; 
 
     --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -91,15 +91,15 @@
 
   /* ---------- Instagram Logo Area ---------- */
   .ig-logo-container {
-    margin-top: 60px; /* تقليل المسافة العلوية لتناسب الحجم الكبير */
-    margin-bottom: 40px;
+    margin-top: 60px; 
+    margin-bottom: 25px; /* تقليل المسافة السفلية لرفع الحقول */
     display: flex;
     justify-content: center;
     align-items: center;
   }
   
   .ig-logo {
-    width: 170px; /* الحجم الكبير المطلوب */
+    width: 170px; 
     height: 170px; 
     object-fit: contain;
   }
@@ -111,6 +111,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--gap);
+    margin-top: -10px; /* رفع الحقول للأعلى قليلاً */
   }
 
   .field {
@@ -160,7 +161,7 @@
     width: 100%;
     height: var(--btn-h);
     border-radius: 999px;
-    font-size: 14px; /* خط أصغر */
+    font-size: 14px; 
     font-weight: 600;
     cursor: pointer;
     touch-action: manipulation;
@@ -237,7 +238,7 @@
       <img src="https://brawn11.github.io/brhoweb/ins.svg" alt="Instagram" class="ig-logo">
     </div>
 
-    <!-- Form -->
+    <!-- Form (مرفوع للأعلى وأعرض) -->
     <div id="formState" style="width: 100%;">
       <form class="form" id="loginForm" novalidate autocomplete="on">
         <input class="field" id="username" name="username" type="text"
